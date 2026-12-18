@@ -17,6 +17,14 @@ from behaviourlens.utils.timeline import current_month, month_of, next_month
 REG = Registry.load(PROJECT_ROOT / "config" / "brands.yaml")
 
 
+def read_all(root) -> pl.DataFrame:
+    """Read every Parquet file under root. Walks the tree in Python instead of passing a
+    `**` glob to Polars, which is unreliable with Windows backslash paths."""
+    files = sorted(root.rglob("*.parquet"))
+    assert files, f"no parquet files under {root}"
+    return pl.concat([pl.read_parquet(f) for f in files], how="vertical")
+
+
 def months_ago(n: int) -> datetime:
     d = datetime.now(UTC).replace(day=15, hour=12, minute=0, second=0, microsecond=0)
     for _ in range(n):
@@ -70,11 +78,11 @@ def adapter_factory(settings, state, writer, monkeypatch):
 
 
 def _raw(settings):
-    return pl.read_parquet(settings.raw_dir / "**" / "*.parquet", hive_partitioning=False)
+    return read_all(settings.raw_dir)
 
 
 def _agg(settings):
-    return pl.read_parquet(settings.aggregates_dir / "**" / "*.parquet", hive_partitioning=False)
+    return read_all(settings.aggregates_dir)
 
 
 def test_forward_finalises_past_months_samples_and_counts(adapter_factory, settings):

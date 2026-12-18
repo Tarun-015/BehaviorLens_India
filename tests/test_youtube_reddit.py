@@ -25,6 +25,14 @@ REG = Registry.load(PROJECT_ROOT / "config" / "brands.yaml")
 NOW = datetime(2026, 12, 18, tzinfo=UTC)
 
 
+def read_all(root) -> pl.DataFrame:
+    """Read every Parquet file under root. Walks the tree in Python instead of passing a
+    `**` glob to Polars, which is unreliable with Windows backslash paths."""
+    files = sorted(root.rglob("*.parquet"))
+    assert files, f"no parquet files under {root}"
+    return pl.concat([pl.read_parquet(f) for f in files], how="vertical")
+
+
 def _thread(cid: str, vid: str, text: str = "zepto fast hai") -> dict:
     return {"snippet": {"videoId": vid, "totalReplyCount": 0, "topLevelComment": {
         "id": cid, "snippet": {"videoId": vid, "textOriginal": text, "likeCount": 1,
@@ -131,7 +139,7 @@ def test_arctic_shift_filters_matches_reads_threads_and_marks_windows(settings, 
     brand = REG.get("zepto").model_copy(update={"subreddits": ["bangalore"]})
     r = a.ingest(brand, limit=100)
     assert r.written == 2  # p1 + its comment; p2 rejected by word-boundary matching
-    df = pl.read_parquet(settings.raw_dir / "**" / "*.parquet", hive_partitioning=False)
+    df = read_all(settings.raw_dir)
     assert set(df["native_id"]) == {"t3_p1", "t1_c1"}
     assert df.filter(pl.col("native_id") == "t1_c1")["title"][0].startswith("Zepto delivery")
     calls = posts.call_count
@@ -184,7 +192,7 @@ def test_dump_import_samples_per_month_and_is_idempotent(settings, state, writer
     res = imp.import_files(brands, [f])
     assert res["zepto"].written == 30 and res["blinkit"].written == 1
 
-    agg = pl.read_parquet(settings.aggregates_dir / "**" / "*.parquet", hive_partitioning=False)
+    agg = read_all(settings.aggregates_dir)
     z = {r["month"]: r for r in agg.filter(pl.col("brand_id") == "zepto").iter_rows(named=True)}
     assert set(z) == {"2023-01", "2023-02", "2023-03"}  # file span, zero-filled
     assert z["2023-01"]["n_seen"] == 30 and z["2023-02"]["n_seen"] == 0
@@ -212,5 +220,5 @@ def test_dump_import_caps_sample(settings, state, writer, tmp_path, monkeypatch)
     res = RedditDumpImporter(settings, state, writer, new_run_id()).import_files(
         [REG.get("zepto")], [f])
     assert res["zepto"].written == 10
-    df = pl.read_parquet(settings.raw_dir / "**" / "*.parquet", hive_partitioning=False)
+    df = read_all(settings.raw_dir)
     assert df["sample_weight"].unique().to_list() == [5.0]
