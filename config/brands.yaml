@@ -7,9 +7,8 @@
 #   abhibus  - small next to redBus, and owned by ixigo; redBus covers bus booking
 #
 # BEFORE LONG RUNS, CHECK:
-#   - playstore_package: run `bl verify-playstore`; set playstore_verified: true for rows whose
-#     listed title and developer look right. Instamart was checked against a public listing;
-#     the rest are from memory.
+#   - playstore_package: all 25 verified with `bl verify-playstore` on 18 Dec 2026 (title and
+#     developer matched). Re-run it if an app is renamed or replaced.
 #   - keywords: ambiguous names (ola, cred, amazon, uber) use phrases on purpose, trading recall
 #     for precision. A relevance classifier in the NLP stage measures what slips through.
 #   - keywords are also used on old Reddit data: include former names (Grofers -> Blinkit).
@@ -23,6 +22,7 @@ brands:
     category: food_delivery
     parent_company: Eternal Ltd
     playstore_package: com.application.zomato
+    playstore_verified: true
     keywords: [Zomato]
 
   - brand_id: swiggy
@@ -30,6 +30,7 @@ brands:
     category: food_delivery
     parent_company: Swiggy Ltd
     playstore_package: in.swiggy.android
+    playstore_verified: true
     keywords: [Swiggy]
     notes: The main Swiggy app also contains Instamart; its reviews mix food and grocery.
 
@@ -39,6 +40,7 @@ brands:
     category: quick_commerce
     parent_company: Eternal Ltd
     playstore_package: com.grofers.customerapp
+    playstore_verified: true
     keywords: [Blinkit, Grofers]   # renamed from Grofers in Dec 2021; older posts use it
 
   - brand_id: zepto
@@ -46,6 +48,7 @@ brands:
     category: quick_commerce
     parent_company: KiranaKart Technologies
     playstore_package: com.zeptoconsumerapp
+    playstore_verified: true
     keywords: [Zepto]
 
   - brand_id: instamart
@@ -62,6 +65,7 @@ brands:
     category: quick_commerce
     parent_company: Tata Digital
     playstore_package: com.bigbasket.mobileapp
+    playstore_verified: true
     keywords: [BigBasket, "bb now"]
 
   - brand_id: jiomart
@@ -69,6 +73,7 @@ brands:
     category: quick_commerce
     parent_company: Reliance Retail
     playstore_package: com.jpl.jiomart
+    playstore_verified: true
     keywords: [JioMart, "Jio Mart"]
 
   # ---------------------------------------------------------------- e-commerce
@@ -78,6 +83,7 @@ brands:
     parent_company: Amazon.com Inc
     hq_country: United States
     playstore_package: in.amazon.mShop.android.shopping
+    playstore_verified: true
     keywords: ["Amazon India", amazon.in, "amazon delivery", "amazon order", "amazon refund"]
     exclude_terms: [rainforest, "prime video"]
 
@@ -86,6 +92,7 @@ brands:
     category: ecommerce
     parent_company: Walmart (Flipkart Group)
     playstore_package: com.flipkart.android
+    playstore_verified: true
     keywords: [Flipkart]
 
   - brand_id: meesho
@@ -93,6 +100,7 @@ brands:
     category: ecommerce
     parent_company: Meesho Ltd
     playstore_package: com.meesho.supply
+    playstore_verified: true
     keywords: [Meesho]
     notes: Many mentions come from sellers, not buyers; tag author role in NLP.
 
@@ -101,6 +109,7 @@ brands:
     category: ecommerce
     parent_company: Walmart (Flipkart Group)
     playstore_package: com.myntra.android
+    playstore_verified: true
     keywords: [Myntra]
 
   - brand_id: ajio
@@ -108,6 +117,7 @@ brands:
     category: ecommerce
     parent_company: Reliance Retail
     playstore_package: com.ril.ajio
+    playstore_verified: true
     keywords: [AJIO]
 
   # ---------------------------------------------------------------- fintech
@@ -116,6 +126,7 @@ brands:
     category: fintech
     parent_company: PhonePe Ltd (Walmart-backed)
     playstore_package: com.phonepe.app
+    playstore_verified: true
     keywords: [PhonePe, "Phone Pe"]
 
   - brand_id: paytm
@@ -123,6 +134,7 @@ brands:
     category: fintech
     parent_company: One97 Communications
     playstore_package: net.one97.paytm
+    playstore_verified: true
     keywords: [Paytm]
     notes: RBI action on Paytm Payments Bank (Jan-Mar 2024) is a dated event for event studies.
 
@@ -132,6 +144,7 @@ brands:
     parent_company: Google LLC
     hq_country: United States
     playstore_package: com.google.android.apps.nbu.paisa.user
+    playstore_verified: true
     keywords: ["Google Pay", GPay]
 
   - brand_id: cred
@@ -139,6 +152,7 @@ brands:
     category: fintech
     parent_company: Dreamplug Technologies
     playstore_package: com.dreamplug.androidapp
+    playstore_verified: true
     keywords: ["CRED app", "cred club", "CRED UPI", "cred coins"]
     exclude_terms: ["street cred"]
     notes: '"cred" alone is slang; keep phrase keywords.'
@@ -149,6 +163,7 @@ brands:
     category: edtech
     parent_company: PhysicsWallah Ltd
     playstore_package: xyz.penpencil.physicswala
+    playstore_verified: true
     keywords: ["Physics Wallah", PhysicsWallah, "PW app", "PW batch"]
 
   - brand_id: unacademy
@@ -156,6 +171,7 @@ brands:
     category: edtech
     parent_company: Sorting Hat Technologies
     playstore_package: com.unacademyapp
+    playstore_verified: true
     keywords: [Unacademy]
 
   - brand_id: byjus
@@ -163,6 +179,7 @@ brands:
     category: edtech
     parent_company: Think and Learn Pvt Ltd
     playstore_package: com.byjus.thelearningapp
+    playstore_verified: true
     keywords: ["BYJU'S", Byjus, "Byju's"]
     notes: Insolvency proceedings make it a crisis case, not a normal competitor.
 
@@ -172,6 +189,7 @@ brands:
     category: mobility
     parent_company: Roppen Transportation Services
     playstore_package: com.rapido.passenger
+    playstore_verified: true
     keywords: [Rapido, "rapido bike", "rapido auto"]
 
   - brand_id: ola
@@ -179,6 +197,7 @@ brands:
     category: mobility
     parent_company: ANI Technologies
     playstore_package: com.olacabs.customer
+    playstore_verified: true
     keywords: ["Ola cab", "Ola cabs", "Ola auto", "Ola ride", "Ola driver"]
     exclude_terms: ["Ola Electric", "Ola S1", scooter]
     notes: '"ola" is Spanish/Portuguese for "wave"; Ola Electric is a different business.'
@@ -189,6 +208,7 @@ brands:
     parent_company: Uber Technologies
     hq_country: United States
     playstore_package: com.ubercab
+    playstore_verified: true
     keywords: [Uber, "Uber auto", "Uber moto"]   # plain "Uber" is precise enough in Indian subreddits
     exclude_terms: ["Uber Eats"]
     notes: Global app; Play reviews with country=in are India-weighted, not India-only.
@@ -199,6 +219,7 @@ brands:
     category: travel
     parent_company: MakeMyTrip Ltd
     playstore_package: com.makemytrip
+    playstore_verified: true
     keywords: [MakeMyTrip, "Make My Trip"]   # not "MMT": also Modern Monetary Theory
 
   - brand_id: redbus
@@ -206,6 +227,7 @@ brands:
     category: travel
     parent_company: MakeMyTrip Ltd
     playstore_package: in.redbus.android
+    playstore_verified: true
     keywords: [redBus, "red bus"]
 
   - brand_id: easemytrip
@@ -213,4 +235,5 @@ brands:
     category: travel
     parent_company: Easy Trip Planners
     playstore_package: com.easemytrip.android
+    playstore_verified: true
     keywords: [EaseMyTrip, "Ease My Trip"]
