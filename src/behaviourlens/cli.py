@@ -186,10 +186,22 @@ def stats() -> None:
 
 
 @app.command()
-def coverage(source: str = typer.Option("playstore"), brand: str = typer.Option(...)) -> None:
+def coverage(
+    source: str = typer.Option("playstore"),
+    brand: str | None = typer.Option(None, "--brand", "-b"),
+    all_: bool = typer.Option(False, "--all", help="every source and brand, summarised"),
+    export: Path | None = typer.Option(None, help="with --all: write this .md plus a .csv"),
+) -> None:
     """Month-by-month volume scanned vs sample kept (from aggregates)."""
     import duckdb
 
+    if all_:
+        _coverage_all(export)
+        return
+    if export:
+        raise typer.BadParameter("--export needs --all")
+    if not brand:
+        raise typer.BadParameter("give --brand, or --all for every brand")
     agg = get_settings().aggregates_dir / f"source={source}" / f"brand={brand}"
     if not any(agg.glob("*.parquet")):
         console.print("no aggregates yet for that source/brand")
@@ -203,6 +215,26 @@ def coverage(source: str = typer.Option("playstore"), brand: str = typer.Option(
     t = Table("month", "stratum", "seen", "kept", "mean rating")
     for r in rows:
         t.add_row(*("" if x is None else str(x) for x in r))
+    console.print(t)
+
+
+def _coverage_all(export: Path | None) -> None:
+    from behaviourlens.storage.coverage import export as export_coverage
+    from behaviourlens.storage.coverage import load_monthly, summarise
+
+    settings = get_settings()
+    brands = _registry().select()
+    if export:
+        md, csv = export_coverage(settings.aggregates_dir, brands, export)
+        console.print(f"wrote {md} and {csv}")
+    summary = summarise(load_monthly(settings.aggregates_dir))
+    if summary.is_empty():
+        console.print("no aggregates yet")
+        return
+    t = Table("source", "brand", "first", "last", "months", "gap months", "seen", "kept")
+    for r in summary.iter_rows(named=True):
+        t.add_row(r["source"], r["brand_id"], r["first"], r["last"], str(r["months"]),
+                  str(len(r["gaps"])), f"{r['seen']:,}", f"{r['kept']:,}")
     console.print(t)
 
 

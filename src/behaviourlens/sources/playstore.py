@@ -13,7 +13,10 @@ Modes:
   forward  - start at the newest review, stop at the first month already finalised.
              Run monthly to extend the timeline.
   backfill - resume from the saved cursor where the last run's page budget ran out, and keep
-             going back towards `start_month`. Run repeatedly until coverage reaches it.
+             going back towards the start month. Run repeatedly until coverage reaches it.
+
+Start month and page budget come from the brand (`playstore_start_month`, `playstore_max_pages`
+in brands.yaml) when set, else from sources.yaml; `--max-pages` on the CLI beats both.
 """
 
 from __future__ import annotations
@@ -100,7 +103,7 @@ class PlayStoreAdapter(SourceAdapter):
         if not brand.playstore_verified:
             log.warning("%s: package %s not verified; run `bl verify-playstore`",
                         brand.brand_id, brand.playstore_package)
-        pages = int(max_pages or self.config.get("max_pages", 150))
+        pages = int(max_pages or brand.playstore_max_pages or self.config.get("max_pages", 150))
         for lang in self.config.get("langs", ["en"]):
             self._scan_lang(brand, lang, mode, pages, result)
         self._commit_cursors(brand.brand_id)
@@ -124,7 +127,7 @@ class PlayStoreAdapter(SourceAdapter):
         page_size = int(self.config.get("page_size", 200))
         pause = float(self.config.get("sleep_seconds", 2.0))
         k = int(self.config.get("per_month_sample", 300))
-        start = str(self.config.get("start_month", "2023-01"))
+        start = brand.playstore_start_month or str(self.config.get("start_month", "2023-01"))
         seed = str(self.config.get("seed", "behaviourlens"))
         now_m = current_month()
         done = self.done_months(brand.brand_id, lang)

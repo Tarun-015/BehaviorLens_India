@@ -12,6 +12,12 @@
 #   - keywords: ambiguous names (ola, cred, amazon, uber) use phrases on purpose, trading recall
 #     for precision. A relevance classifier in the NLP stage measures what slips through.
 #   - keywords are also used on old Reddit data: include former names (Grofers -> Blinkit).
+#   - playstore_start_month: how far back `bl playstore --mode backfill` goes for that brand. Set
+#     by app size, since a huge app needs far more pages per month and Google throttles an IP after
+#     a few hundred requests. Very large (>2M reviews) 2025-06, large (0.4-2M) 2025-01, smaller
+#     2023-01; Instamart 2025-01 because its standalone app launched then. Provisional: adjust
+#     after measuring how far 150 pages reach on Zepto. Optional playstore_max_pages overrides
+#     the page budget per run the same way.
 #
 # brand_id is permanent: it is the join key in every table. Never rename one.
 
@@ -23,6 +29,7 @@ brands:
     parent_company: Eternal Ltd
     playstore_package: com.application.zomato
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: [Zomato]
 
   - brand_id: swiggy
@@ -31,6 +38,7 @@ brands:
     parent_company: Swiggy Ltd
     playstore_package: in.swiggy.android
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Swiggy]
     notes: The main Swiggy app also contains Instamart; its reviews mix food and grocery.
 
@@ -41,6 +49,7 @@ brands:
     parent_company: Eternal Ltd
     playstore_package: com.grofers.customerapp
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Blinkit, Grofers]   # renamed from Grofers in Dec 2021; older posts use it
 
   - brand_id: zepto
@@ -49,6 +58,7 @@ brands:
     parent_company: KiranaKart Technologies
     playstore_package: com.zeptoconsumerapp
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Zepto]
 
   - brand_id: instamart
@@ -57,6 +67,7 @@ brands:
     parent_company: Swiggy Ltd
     playstore_package: in.swiggy.android.instamart
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Instamart, "Swiggy Instamart"]
     notes: Standalone app since Jan 2025; also still inside the main Swiggy app.
 
@@ -66,6 +77,7 @@ brands:
     parent_company: Tata Digital
     playstore_package: com.bigbasket.mobileapp
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [BigBasket, "bb now"]
 
   - brand_id: jiomart
@@ -74,6 +86,7 @@ brands:
     parent_company: Reliance Retail
     playstore_package: com.jpl.jiomart
     playstore_verified: true
+    playstore_start_month: "2023-01"
     keywords: [JioMart, "Jio Mart"]
 
   # ---------------------------------------------------------------- e-commerce
@@ -84,6 +97,7 @@ brands:
     hq_country: United States
     playstore_package: in.amazon.mShop.android.shopping
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: ["Amazon India", amazon.in, "amazon delivery", "amazon order", "amazon refund"]
     exclude_terms: [rainforest, "prime video"]
 
@@ -93,6 +107,7 @@ brands:
     parent_company: Walmart (Flipkart Group)
     playstore_package: com.flipkart.android
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: [Flipkart]
 
   - brand_id: meesho
@@ -101,6 +116,7 @@ brands:
     parent_company: Meesho Ltd
     playstore_package: com.meesho.supply
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: [Meesho]
     notes: Many mentions come from sellers, not buyers; tag author role in NLP.
 
@@ -110,6 +126,7 @@ brands:
     parent_company: Walmart (Flipkart Group)
     playstore_package: com.myntra.android
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Myntra]
 
   - brand_id: ajio
@@ -118,6 +135,7 @@ brands:
     parent_company: Reliance Retail
     playstore_package: com.ril.ajio
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [AJIO]
 
   # ---------------------------------------------------------------- fintech
@@ -127,6 +145,7 @@ brands:
     parent_company: PhonePe Ltd (Walmart-backed)
     playstore_package: com.phonepe.app
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: [PhonePe, "Phone Pe"]
 
   - brand_id: paytm
@@ -135,6 +154,7 @@ brands:
     parent_company: One97 Communications
     playstore_package: net.one97.paytm
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: [Paytm]
     notes: RBI action on Paytm Payments Bank (Jan-Mar 2024) is a dated event for event studies.
 
@@ -145,6 +165,7 @@ brands:
     hq_country: United States
     playstore_package: com.google.android.apps.nbu.paisa.user
     playstore_verified: true
+    playstore_start_month: "2025-06"
     keywords: ["Google Pay", GPay]
 
   - brand_id: cred
@@ -153,6 +174,7 @@ brands:
     parent_company: Dreamplug Technologies
     playstore_package: com.dreamplug.androidapp
     playstore_verified: true
+    playstore_start_month: "2023-01"
     keywords: ["CRED app", "cred club", "CRED UPI", "cred coins"]
     exclude_terms: ["street cred"]
     notes: '"cred" alone is slang; keep phrase keywords.'
@@ -164,6 +186,7 @@ brands:
     parent_company: PhysicsWallah Ltd
     playstore_package: xyz.penpencil.physicswala
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: ["Physics Wallah", PhysicsWallah, "PW app", "PW batch"]
 
   - brand_id: unacademy
@@ -172,6 +195,7 @@ brands:
     parent_company: Sorting Hat Technologies
     playstore_package: com.unacademyapp
     playstore_verified: true
+    playstore_start_month: "2023-01"
     keywords: [Unacademy]
 
   - brand_id: byjus
@@ -180,6 +204,7 @@ brands:
     parent_company: Think and Learn Pvt Ltd
     playstore_package: com.byjus.thelearningapp
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: ["BYJU'S", Byjus, "Byju's"]
     notes: Insolvency proceedings make it a crisis case, not a normal competitor.
 
@@ -190,6 +215,7 @@ brands:
     parent_company: Roppen Transportation Services
     playstore_package: com.rapido.passenger
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Rapido, "rapido bike", "rapido auto"]
 
   - brand_id: ola
@@ -198,6 +224,7 @@ brands:
     parent_company: ANI Technologies
     playstore_package: com.olacabs.customer
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: ["Ola cab", "Ola cabs", "Ola auto", "Ola ride", "Ola driver"]
     exclude_terms: ["Ola Electric", "Ola S1", scooter]
     notes: '"ola" is Spanish/Portuguese for "wave"; Ola Electric is a different business.'
@@ -209,6 +236,7 @@ brands:
     hq_country: United States
     playstore_package: com.ubercab
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [Uber, "Uber auto", "Uber moto"]   # plain "Uber" is precise enough in Indian subreddits
     exclude_terms: ["Uber Eats"]
     notes: Global app; Play reviews with country=in are India-weighted, not India-only.
@@ -220,6 +248,7 @@ brands:
     parent_company: MakeMyTrip Ltd
     playstore_package: com.makemytrip
     playstore_verified: true
+    playstore_start_month: "2023-01"
     keywords: [MakeMyTrip, "Make My Trip"]   # not "MMT": also Modern Monetary Theory
 
   - brand_id: redbus
@@ -228,6 +257,7 @@ brands:
     parent_company: MakeMyTrip Ltd
     playstore_package: in.redbus.android
     playstore_verified: true
+    playstore_start_month: "2025-01"
     keywords: [redBus, "red bus"]
 
   - brand_id: easemytrip
@@ -236,4 +266,5 @@ brands:
     parent_company: Easy Trip Planners
     playstore_package: com.easemytrip.android
     playstore_verified: true
+    playstore_start_month: "2023-01"
     keywords: [EaseMyTrip, "Ease My Trip"]

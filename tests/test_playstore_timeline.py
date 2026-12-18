@@ -15,6 +15,9 @@ from behaviourlens.sources.playstore import PlayStoreAdapter, map_review
 from behaviourlens.utils.timeline import current_month, month_of, next_month
 
 REG = Registry.load(PROJECT_ROOT / "config" / "brands.yaml")
+# Zepto without its brands.yaml overrides, so each test's config start_month/max_pages apply.
+ZEPTO = REG.get("zepto").model_copy(
+    update={"playstore_start_month": None, "playstore_max_pages": None})
 
 
 def read_all(root) -> pl.DataFrame:
@@ -88,7 +91,7 @@ def _agg(settings):
 def test_forward_finalises_past_months_samples_and_counts(adapter_factory, settings):
     stream = make_stream({0: 30, 1: 200, 2: 15, 3: 100})
     a, _ = adapter_factory(stream, max_pages=100)
-    r = a.ingest(REG.get("zepto"))
+    r = a.ingest(ZEPTO)
     # current month never finalised; months 1..3 complete; listing exhausted so 3 is complete too
     finals = {month_of(months_ago(n)) for n in (1, 2, 3)}
     assert {x.split(":")[1] for x in r.months_finalised} == finals
@@ -109,7 +112,7 @@ def test_forward_finalises_past_months_samples_and_counts(adapter_factory, setti
 def test_zero_months_get_zero_rows(adapter_factory, settings):
     stream = make_stream({1: 5, 3: 5})  # nothing two months ago
     a, _ = adapter_factory(stream)
-    a.ingest(REG.get("zepto"))
+    a.ingest(ZEPTO)
     agg = _agg(settings)
     gap = agg.filter(pl.col("month") == month_of(months_ago(2))).row(0, named=True)
     assert gap["n_seen"] == 0 and gap["n_kept"] == 0
@@ -118,7 +121,7 @@ def test_zero_months_get_zero_rows(adapter_factory, settings):
 def test_budget_discards_partial_month_then_backfill_resumes(adapter_factory, settings, state):
     stream = make_stream({1: 100, 2: 100, 3: 100, 4: 100})
     a, _ = adapter_factory(stream, max_pages=5)            # 250 reviews: months 1,2 + half of 3
-    r = a.ingest(REG.get("zepto"))
+    r = a.ingest(ZEPTO)
     m1, m2, m3, m4 = (month_of(months_ago(n)) for n in (1, 2, 3, 4))
     assert sorted(x.split(":")[1] for x in r.months_finalised) == [m2, m1]
     assert "budget" in r.stopped_reason
@@ -126,7 +129,7 @@ def test_budget_discards_partial_month_then_backfill_resumes(adapter_factory, se
     assert saved["month"] == m3
 
     b, fake = adapter_factory(stream, max_pages=50)
-    r2 = b.ingest(REG.get("zepto"), mode="backfill")
+    r2 = b.ingest(ZEPTO, mode="backfill")
     assert sorted(x.split(":")[1] for x in r2.months_finalised) == [m4, m3]
     assert fake.calls < 6                                   # resumed mid-stream, not from the top
     assert state.get_cursor("playstore", "zepto", "backfill_cursor:en") == ""
@@ -137,10 +140,10 @@ def test_budget_discards_partial_month_then_backfill_resumes(adapter_factory, se
 def test_forward_stops_at_first_done_month(adapter_factory, settings):
     stream = make_stream({1: 60, 2: 60})
     a, _ = adapter_factory(stream)
-    a.ingest(REG.get("zepto"))
+    a.ingest(ZEPTO)
     newer = make_stream({0: 10, 1: 60, 2: 60})
     b, fake = adapter_factory(newer)
-    r = b.ingest(REG.get("zepto"))
+    r = b.ingest(ZEPTO)
     assert r.months_finalised == []          # only the current month is new: not finalised
     assert fake.calls == 1                   # hit a done month on the first page and stopped
 
@@ -148,7 +151,7 @@ def test_forward_stops_at_first_done_month(adapter_factory, settings):
 def test_months_before_start_are_ignored(adapter_factory, settings):
     stream = make_stream({1: 10, 8: 10})
     a, _ = adapter_factory(stream, start_month=month_of(months_ago(3)))
-    r = a.ingest(REG.get("zepto"))
+    r = a.ingest(ZEPTO)
     assert {x.split(":")[1] for x in r.months_finalised} == {
         month_of(months_ago(1))}  # month 8 is before start; scan ended at start so 1 is complete
 
@@ -161,3 +164,48 @@ def test_map_review_handles_naive_local_time():
     assert m.created_at == naive.astimezone().astimezone(UTC)
     assert m.sample_weight == 3.0
     assert next_month("2026-01") == "2026-02"
+
+
+def test_brand_page_budget_overrides_config_and_cli_overrides_brand(adapter_factory):
+    stream = make_stream({1: 100, 2: 100, 3: 100})           # 6 pages of 50
+    brand = ZEPTO.model_copy(update={"playstore_max_pages": 1})
+    a, fake = adapter_factory(stream, max_pages=100)
+    a.ingest(brand)
+    assert fake.calls == 1                                  # brand's budget, not config's 100
+    b, fake2 = adapter_factory(stream, max_pages=100)
+    b.ingest(brand, mode="backfill", max_pages=2)
+    assert fake2.calls == 2                                 # CLI --max-pages beats the brand
+
+
+def test_brand_start_month_overrides_config(adapter_factory):
+    stream = make_stream({1: 10, 3: 10, 8: 10})
+    a, _ = adapter_factory(stream, start_month=month_of(months_ago(12)))
+    r = a.ingest(ZEPTO.model_copy(update={"playstore_start_month": month_of(months_ago(4))}))
+    months = {x.split(":")[1] for x in r.months_finalised}
+    assert month_of(months_ago(8)) not in months            # before the brand's start month
+    assert {month_of(months_ago(n)) for n in (1, 2, 3)} <= months
+
+
+def test_registry_start_months_are_valid():
+    from pydantic import ValidationError
+
+    for b in REG.select():
+        assert b.playstore_start_month, f"{b.brand_id} has no Play Store start month"
+    with pytest.raises(ValidationError):
+        ZEPTO.model_validate({**ZEPTO.model_dump(), "playstore_start_month": "2025-13"})
+
+
+def test_coverage_export(adapter_factory, settings, tmp_path):
+    from behaviourlens.storage.coverage import export, load_monthly, summarise
+
+    a, _ = adapter_factory(make_stream({1: 30, 2: 0, 3: 20}))
+    a.ingest(ZEPTO)
+    monthly = load_monthly(settings.aggregates_dir)
+    s = summarise(monthly).row(0, named=True)
+    assert (s["source"], s["brand_id"], s["months"], s["gaps"]) == ("playstore", "zepto", 3, [])
+    assert s["seen"] == 50
+    md, csv = export(settings.aggregates_dir, REG.select(), tmp_path / "docs" / "coverage.md")
+    text = md.read_text(encoding="utf-8")
+    assert "## playstore" in text and "| zepto | quick_commerce |" in text
+    assert "No data yet:" in text and "zomato" in text
+    assert pl.read_csv(csv).height == 3

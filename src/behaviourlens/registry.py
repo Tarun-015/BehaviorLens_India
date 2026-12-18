@@ -26,6 +26,10 @@ class Brand(BaseModel):
     hq_country: str = "India"
     playstore_package: str | None = None
     playstore_verified: bool = False
+    # Per-brand overrides of sources.yaml `playstore:` (None = use the source default).
+    # Huge apps can't be paged back as far as small ones before Google throttles the IP.
+    playstore_start_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    playstore_max_pages: int | None = Field(default=None, gt=0)
     keywords: list[str] = Field(min_length=1)
     exclude_terms: list[str] = []
     youtube_queries: list[str] = []
