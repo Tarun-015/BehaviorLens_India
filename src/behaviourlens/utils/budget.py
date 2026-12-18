@@ -7,7 +7,7 @@ with what it actually cost. Both the window cap (day/month) and the per-run cap 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 
 from behaviourlens.storage.state import StateStore
 
@@ -47,7 +47,7 @@ class Budget:
         """(used in current window, used in this run), in this budget's measure."""
         w_units, w_cost = self.state.spend_since(self.source, self.window_start())
         r_units, r_cost = self.state.spend_since(
-            self.source, datetime.fromtimestamp(0).astimezone(), run_id=self.run_id
+            self.source, datetime.fromtimestamp(0, UTC), run_id=self.run_id
         )
         return self._amount(w_units, w_cost), self._amount(r_units, r_cost)
 
