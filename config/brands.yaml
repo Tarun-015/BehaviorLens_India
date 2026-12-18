@@ -1,0 +1,216 @@
+# Brand registry: how each brand is found in each source. 25 brands, 7 categories.
+#
+# Dropped from the original 29 (low volume or not a like-for-like competitor):
+#   eatsure  - Rebel Foods' own-brand app, not an aggregator like Zomato/Swiggy; tiny review volume
+#   mobikwik - far smaller than PhonePe / Paytm / GPay; too few mentions for monthly analysis
+#   vedantu  - several apps, no single main listing; small and shrinking
+#   abhibus  - small next to redBus, and owned by ixigo; redBus covers bus booking
+#
+# BEFORE LONG RUNS, CHECK:
+#   - playstore_package: run `bl verify-playstore`; set playstore_verified: true for rows whose
+#     listed title and developer look right. Instamart was checked against a public listing;
+#     the rest are from memory.
+#   - keywords: ambiguous names (ola, cred, amazon, uber) use phrases on purpose, trading recall
+#     for precision. A relevance classifier in the NLP stage measures what slips through.
+#   - keywords are also used on old Reddit data: include former names (Grofers -> Blinkit).
+#
+# brand_id is permanent: it is the join key in every table. Never rename one.
+
+brands:
+  # ---------------------------------------------------------------- food delivery
+  - brand_id: zomato
+    name: Zomato
+    category: food_delivery
+    parent_company: Eternal Ltd
+    playstore_package: com.application.zomato
+    keywords: [Zomato]
+
+  - brand_id: swiggy
+    name: Swiggy
+    category: food_delivery
+    parent_company: Swiggy Ltd
+    playstore_package: in.swiggy.android
+    keywords: [Swiggy]
+    notes: The main Swiggy app also contains Instamart; its reviews mix food and grocery.
+
+  # ---------------------------------------------------------------- quick commerce
+  - brand_id: blinkit
+    name: Blinkit
+    category: quick_commerce
+    parent_company: Eternal Ltd
+    playstore_package: com.grofers.customerapp
+    keywords: [Blinkit, Grofers]   # renamed from Grofers in Dec 2021; older posts use it
+
+  - brand_id: zepto
+    name: Zepto
+    category: quick_commerce
+    parent_company: KiranaKart Technologies
+    playstore_package: com.zeptoconsumerapp
+    keywords: [Zepto]
+
+  - brand_id: instamart
+    name: Swiggy Instamart
+    category: quick_commerce
+    parent_company: Swiggy Ltd
+    playstore_package: in.swiggy.android.instamart
+    playstore_verified: true
+    keywords: [Instamart, "Swiggy Instamart"]
+    notes: Standalone app since Jan 2025; also still inside the main Swiggy app.
+
+  - brand_id: bigbasket
+    name: BigBasket
+    category: quick_commerce
+    parent_company: Tata Digital
+    playstore_package: com.bigbasket.mobileapp
+    keywords: [BigBasket, "bb now"]
+
+  - brand_id: jiomart
+    name: JioMart
+    category: quick_commerce
+    parent_company: Reliance Retail
+    playstore_package: com.jpl.jiomart
+    keywords: [JioMart, "Jio Mart"]
+
+  # ---------------------------------------------------------------- e-commerce
+  - brand_id: amazon_in
+    name: Amazon India
+    category: ecommerce
+    parent_company: Amazon.com Inc
+    hq_country: United States
+    playstore_package: in.amazon.mShop.android.shopping
+    keywords: ["Amazon India", amazon.in, "amazon delivery", "amazon order", "amazon refund"]
+    exclude_terms: [rainforest, "prime video"]
+
+  - brand_id: flipkart
+    name: Flipkart
+    category: ecommerce
+    parent_company: Walmart (Flipkart Group)
+    playstore_package: com.flipkart.android
+    keywords: [Flipkart]
+
+  - brand_id: meesho
+    name: Meesho
+    category: ecommerce
+    parent_company: Meesho Ltd
+    playstore_package: com.meesho.supply
+    keywords: [Meesho]
+    notes: Many mentions come from sellers, not buyers; tag author role in NLP.
+
+  - brand_id: myntra
+    name: Myntra
+    category: ecommerce
+    parent_company: Walmart (Flipkart Group)
+    playstore_package: com.myntra.android
+    keywords: [Myntra]
+
+  - brand_id: ajio
+    name: AJIO
+    category: ecommerce
+    parent_company: Reliance Retail
+    playstore_package: com.ril.ajio
+    keywords: [AJIO]
+
+  # ---------------------------------------------------------------- fintech
+  - brand_id: phonepe
+    name: PhonePe
+    category: fintech
+    parent_company: PhonePe Ltd (Walmart-backed)
+    playstore_package: com.phonepe.app
+    keywords: [PhonePe, "Phone Pe"]
+
+  - brand_id: paytm
+    name: Paytm
+    category: fintech
+    parent_company: One97 Communications
+    playstore_package: net.one97.paytm
+    keywords: [Paytm]
+    notes: RBI action on Paytm Payments Bank (Jan-Mar 2024) is a dated event for event studies.
+
+  - brand_id: gpay_in
+    name: Google Pay India
+    category: fintech
+    parent_company: Google LLC
+    hq_country: United States
+    playstore_package: com.google.android.apps.nbu.paisa.user
+    keywords: ["Google Pay", GPay]
+
+  - brand_id: cred
+    name: CRED
+    category: fintech
+    parent_company: Dreamplug Technologies
+    playstore_package: com.dreamplug.androidapp
+    keywords: ["CRED app", "cred club", "CRED UPI", "cred coins"]
+    exclude_terms: ["street cred"]
+    notes: '"cred" alone is slang; keep phrase keywords.'
+
+  # ---------------------------------------------------------------- edtech
+  - brand_id: pw
+    name: Physics Wallah
+    category: edtech
+    parent_company: PhysicsWallah Ltd
+    playstore_package: xyz.penpencil.physicswala
+    keywords: ["Physics Wallah", PhysicsWallah, "PW app", "PW batch"]
+
+  - brand_id: unacademy
+    name: Unacademy
+    category: edtech
+    parent_company: Sorting Hat Technologies
+    playstore_package: com.unacademyapp
+    keywords: [Unacademy]
+
+  - brand_id: byjus
+    name: "BYJU'S"
+    category: edtech
+    parent_company: Think and Learn Pvt Ltd
+    playstore_package: com.byjus.thelearningapp
+    keywords: ["BYJU'S", Byjus, "Byju's"]
+    notes: Insolvency proceedings make it a crisis case, not a normal competitor.
+
+  # ---------------------------------------------------------------- mobility
+  - brand_id: rapido
+    name: Rapido
+    category: mobility
+    parent_company: Roppen Transportation Services
+    playstore_package: com.rapido.passenger
+    keywords: [Rapido, "rapido bike", "rapido auto"]
+
+  - brand_id: ola
+    name: Ola
+    category: mobility
+    parent_company: ANI Technologies
+    playstore_package: com.olacabs.customer
+    keywords: ["Ola cab", "Ola cabs", "Ola auto", "Ola ride", "Ola driver"]
+    exclude_terms: ["Ola Electric", "Ola S1", scooter]
+    notes: '"ola" is Spanish/Portuguese for "wave"; Ola Electric is a different business.'
+
+  - brand_id: uber_in
+    name: Uber India
+    category: mobility
+    parent_company: Uber Technologies
+    hq_country: United States
+    playstore_package: com.ubercab
+    keywords: [Uber, "Uber auto", "Uber moto"]   # plain "Uber" is precise enough in Indian subreddits
+    exclude_terms: ["Uber Eats"]
+    notes: Global app; Play reviews with country=in are India-weighted, not India-only.
+
+  # ---------------------------------------------------------------- travel
+  - brand_id: makemytrip
+    name: MakeMyTrip
+    category: travel
+    parent_company: MakeMyTrip Ltd
+    playstore_package: com.makemytrip
+    keywords: [MakeMyTrip, "Make My Trip"]   # not "MMT": also Modern Monetary Theory
+
+  - brand_id: redbus
+    name: redBus
+    category: travel
+    parent_company: MakeMyTrip Ltd
+    playstore_package: in.redbus.android
+    keywords: [redBus, "red bus"]
+
+  - brand_id: easemytrip
+    name: EaseMyTrip
+    category: travel
+    parent_company: Easy Trip Planners
+    playstore_package: com.easemytrip.android
+    keywords: [EaseMyTrip, "Ease My Trip"]
