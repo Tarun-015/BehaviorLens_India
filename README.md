@@ -10,9 +10,9 @@ over time, and how it differs between competing brands.
 
 | Phase | Status |
 |---|---|
-| 1. Data collection | Done: dataset `data-v1`, 19 Dec 2026 |
-| 2. NLP and aspect sentiment | Next |
-| 3. Question answering over the results | Planned |
+| 1. Data collection | Done: dataset `data-v1' |
+| 2. NLP and aspect sentiment | on-going |
+| 3. Question answering over the results | on-going |
 
 ## Why this project matters
 
