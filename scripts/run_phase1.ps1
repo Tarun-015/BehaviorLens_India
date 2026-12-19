@@ -32,10 +32,11 @@ $env:COLUMNS = "160"
 
 $Categories = @("quick_commerce", "fintech", "food_delivery", "ecommerce", "edtech", "mobility", "travel")
 $Focus = @("quick_commerce", "fintech")
-# Apps with the thinnest English timeline after the first pass (<= 3 months): they get
-# `playstore_max_pages` from brands.yaml (800) on each `-Part deep` run. Run it nightly.
-$Deep = @("blinkit", "gpay_in", "flipkart", "myntra", "amazon_in", "meesho", "zomato",
-          "rapido", "phonepe", "uber_in", "swiggy", "paytm")
+# Brands whose English timeline has not reached the common window start (2026-01) yet.
+# Each gets its own `playstore_max_pages` from brands.yaml. Remove a brand once
+# `bl coverage --brand <id>` shows 2026-01; a finished brand would only re-scan done months.
+$Deep = @("gpay_in", "flipkart", "blinkit", "swiggy", "paytm", "redbus", "pw", "zomato",
+          "zepto", "instamart", "ajio", "bigbasket", "meesho", "myntra", "phonepe")
 
 function Write-Status([string]$Text) {
     $line = "{0}  [{1}] {2}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Part, $Text

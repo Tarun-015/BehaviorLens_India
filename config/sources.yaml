@@ -9,7 +9,7 @@ playstore:
   max_pages: 150            # per language per run; one IP gets throttled after a few hundred
   sleep_seconds: 2.0
   per_month_sample: 300     # text reviews kept per (brand, language, month)
-  start_month: "2023-01"    # how far back `--mode backfill` tries to go
+  start_month: "2026-01"    # default; brands.yaml sets it per brand
   seed: behaviourlens       # change only if you want a different (still reproducible) sample
 
 youtube:
