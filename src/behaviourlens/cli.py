@@ -14,8 +14,8 @@ from behaviourlens.registry import Brand, Registry
 from behaviourlens.settings import get_settings
 from behaviourlens.sources.base import IngestResult, SourceAdapter, new_run_id
 from behaviourlens.sources.playstore import PlayStoreAdapter
-from behaviourlens.sources.reddit_archive import RedditArchiveAdapter
 from behaviourlens.sources.reddit_dump import RedditDumpImporter
+from behaviourlens.sources.reddit_scan import RedditScanAdapter
 from behaviourlens.sources.youtube import YouTubeAdapter
 from behaviourlens.storage import RawWriter, StateStore
 
@@ -111,7 +111,12 @@ def playstore(
     results = []
     try:
         for b in _select(brand, category):
-            results.append(adapter.ingest(b, mode=mode, max_pages=max_pages))
+            r = adapter.ingest(b, mode=mode, max_pages=max_pages)
+            results.append(r)
+            if r.halt:
+                console.print("[yellow]stopped: finished months and the resume point are saved; "
+                              "re-run with --mode backfill to continue[/]")
+                break
     finally:
         _report(results)
         state.close()
@@ -139,11 +144,24 @@ def youtube(brand: list[str] = BRAND_OPT, category: str | None = CATEGORY_OPT,
     _stream(YouTubeAdapter, brand, category, limit)
 
 
-@app.command("reddit-archive")
-def reddit_archive(brand: list[str] = BRAND_OPT, category: str | None = CATEGORY_OPT,
-                   limit: int | None = typer.Option(None, "--limit", "-n")) -> None:
-    """Historical Reddit posts + threads via the Arctic Shift API, month by month."""
-    _stream(RedditArchiveAdapter, brand, category, limit)
+@app.command("reddit-scan")
+def reddit_scan(
+    sub: list[str] = typer.Option(None, "--sub", "-s",
+                                  help="subreddit; repeatable (default: config scan_subreddits)"),
+    brand: list[str] = BRAND_OPT,
+    category: str | None = CATEGORY_OPT,
+) -> None:
+    """Scan whole subreddits month by month via Arctic Shift; match all brands locally."""
+    adapter, state = _adapter(RedditScanAdapter)
+    subs = sub or adapter.config.get("scan_subreddits", ["india"])
+    results = {}
+    try:
+        results = adapter.scan(_select(brand, category, required=False), subs)
+    except KeyboardInterrupt:
+        console.print("[yellow]stopped: every finished month is saved; re-run to continue[/]")
+    finally:
+        _report(list(results.values()), hide_empty=True)
+        state.close()
 
 
 @app.command("reddit-dump")

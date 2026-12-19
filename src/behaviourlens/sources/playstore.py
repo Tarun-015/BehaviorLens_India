@@ -106,6 +106,8 @@ class PlayStoreAdapter(SourceAdapter):
         pages = int(max_pages or brand.playstore_max_pages or self.config.get("max_pages", 150))
         for lang in self.config.get("langs", ["en"]):
             self._scan_lang(brand, lang, mode, pages, result)
+            if result.halt:  # Ctrl+C: what was finished is saved; skip remaining languages
+                break
         self._commit_cursors(brand.brand_id)
         return result
 
@@ -145,62 +147,76 @@ class PlayStoreAdapter(SourceAdapter):
         first_token: dict[str, str | None] = {}
         oldest = newest = None
         pages = 0
-        ended = None  # why the scan finished: start | done | exhausted | budget | interrupted
+        progress_every = int(self.config.get("progress_every_pages", 10))
+        # why the scan finished: start | done | exhausted | budget | interrupted | stopped
+        ended = None
 
-        while True:
-            if pages >= max_pages:
-                ended = "budget"
-                break
-            request_token = token_obj.token if token_obj else None
-            try:
-                page, token_obj = reviews(pkg, lang=lang, country=country, sort=Sort.NEWEST,
-                                          count=page_size, continuation_token=token_obj)
-            except ReviewPageError as e:
-                page, token_obj, ended = e.reviews, e.continuation_token, "interrupted"
-            except Exception as e:  # network block, parse change, stale cursor
-                if pages == 0 and request_token:
-                    log.warning("%s/%s: saved cursor failed (%s); clearing it", brand.brand_id,
-                                lang, e)
-                    self.stage_cursor(brand.brand_id, resume_key, "")
-                result.notes.append(f"{lang}: stopped on error after {pages} pages: {e}")
-                ended = "interrupted"
-                break
-            pages += 1
-            if not page:
-                ended = ended or "exhausted"
-                break
-
-            for r in page:
-                at = review_time(r)
-                m = month_of(at)
-                if m < start:
-                    ended = "start"
+        try:
+            while True:
+                if pages >= max_pages:
+                    ended = "budget"
                     break
-                if m > now_m:
-                    continue
-                if m in done:
-                    if mode == "forward":
-                        ended = "done"
-                        break
-                    continue
-                if m not in stats:
-                    stats[m] = MonthStats()
-                    samples[m] = Reservoir(k, seed, brand.brand_id, lang, m)
-                    first_token[m] = request_token
-                text = (r.get("content") or "").strip()
-                stats[m].observe(text=text, rating=r.get("score"),
-                                 has_reply=bool(r.get("replyContent")))
-                if text:
-                    samples[m].offer(r)
-                oldest = m if oldest is None or m < oldest else oldest
-                newest = m if newest is None or m > newest else newest
+                request_token = token_obj.token if token_obj else None
+                try:
+                    page, token_obj = reviews(pkg, lang=lang, country=country, sort=Sort.NEWEST,
+                                              count=page_size, continuation_token=token_obj)
+                except ReviewPageError as e:
+                    page, token_obj, ended = e.reviews, e.continuation_token, "interrupted"
+                except Exception as e:  # network block, parse change, stale cursor
+                    if pages == 0 and request_token:
+                        log.warning("%s/%s: saved cursor failed (%s); clearing it", brand.brand_id,
+                                    lang, e)
+                        self.stage_cursor(brand.brand_id, resume_key, "")
+                    result.notes.append(f"{lang}: stopped on error after {pages} pages: {e}")
+                    ended = "interrupted"
+                    break
+                pages += 1
+                if progress_every and pages % progress_every == 0:
+                    log.info("%s/%s: %d pages, %s reviews scanned, reached %s", brand.brand_id,
+                             lang, pages, f"{sum(st.n_seen for st in stats.values()):,}",
+                             oldest or "-")
+                if not page:
+                    ended = ended or "exhausted"
+                    break
 
-            if ended:
-                break
-            if token_obj is None or token_obj.token is None:
-                ended = "exhausted"
-                break
-            time.sleep(pause)
+                for r in page:
+                    at = review_time(r)
+                    m = month_of(at)
+                    if m < start:
+                        ended = "start"
+                        break
+                    if m > now_m:
+                        continue
+                    if m in done:
+                        if mode == "forward":
+                            ended = "done"
+                            break
+                        continue
+                    if m not in stats:
+                        stats[m] = MonthStats()
+                        samples[m] = Reservoir(k, seed, brand.brand_id, lang, m)
+                        first_token[m] = request_token
+                    text = (r.get("content") or "").strip()
+                    stats[m].observe(text=text, rating=r.get("score"),
+                                     has_reply=bool(r.get("replyContent")))
+                    if text:
+                        samples[m].offer(r)
+                    oldest = m if oldest is None or m < oldest else oldest
+                    newest = m if newest is None or m > newest else newest
+
+                if ended:
+                    break
+                if token_obj is None or token_obj.token is None:
+                    ended = "exhausted"
+                    break
+                time.sleep(pause)
+
+        except KeyboardInterrupt:
+            # Finish like a budget stop: save complete months + resume cursor, then halt.
+            ended = "stopped"
+            result.halt = True
+            log.warning("%s/%s: stopped by user after %d pages; saving finished months",
+                        brand.brand_id, lang, pages)
 
         oldest_complete = ended in ("start", "done", "exhausted")
         complete: list[str] = []
@@ -236,6 +252,6 @@ class PlayStoreAdapter(SourceAdapter):
                + (f", oldest partial month {oldest} discarded" if oldest and not oldest_complete
                   else ""))
         result.notes.append(msg)
-        if ended in ("budget", "interrupted"):
+        if ended in ("budget", "interrupted", "stopped"):
             result.stopped_reason = (result.stopped_reason or "") + f"[{lang}] {ended} "
         log.info("%s %s", brand.brand_id, msg)

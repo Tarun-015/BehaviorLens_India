@@ -127,8 +127,7 @@ class YouTubeAdapter(SourceAdapter):
         daily = int(self.config.get("daily_quota_units", 10_000))
         reserve = int(self.config.get("quota_reserve_units", 500))
         return Budget(self.state, self.source.value, self.run_id,
-                      window_start=_pacific_midnight, window_limit=daily - reserve,
-                      measure="units")
+                      window_start=_pacific_midnight, window_limit=daily - reserve)
 
     def queries_for(self, brand: Brand) -> list[str]:
         if brand.youtube_queries:

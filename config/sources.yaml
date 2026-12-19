@@ -26,24 +26,19 @@ youtube:
   quota_reserve_units: 500
   default_limit: 5000
 
-reddit:                     # Arctic Shift API (bl reddit-archive)
+reddit:                     # `bl reddit-scan`: whole subreddits via the Arctic Shift API
   start_month: "2020-01"
   end_month: null           # null = last complete month
-  max_keywords: 3           # first N keywords of each brand are searched
-  posts_per_window: 40      # matching posts kept per (subreddit, keyword, month)
-  threads_per_window: 10    # of those, how many comment threads to read
+  scan_subreddits: [bangalore, mumbai, delhi, hyderabad, pune, chennai, kolkata, india,
+                    personalfinanceindia, IndiaInvestments, JEENEETards, Indian_Academia]
+  scan_page_limit: auto     # 100-1000 posts per request, server decides
+  posts_per_month_sample: 100   # matching posts kept per (brand, subreddit, month)
+  threads_per_brand_month: 5    # comment threads read per (brand, subreddit, month)
   comments_per_thread: 200
   max_comment_depth: 3
   min_interval_seconds: 1.5
-  default_limit: 20000
-  category_subreddits:
-    food_delivery: [bangalore, mumbai, delhi, hyderabad, pune, india]
-    quick_commerce: [bangalore, mumbai, delhi, hyderabad, pune, india]
-    ecommerce: [bangalore, mumbai, delhi, india]
-    fintech: [personalfinanceindia, IndiaInvestments, india]
-    edtech: [JEENEETards, Indian_Academia, india]
-    mobility: [bangalore, mumbai, delhi, hyderabad, india]
-    travel: [india, bangalore, mumbai]
+  max_consecutive_failures: 3
+  seed: behaviourlens
 
 reddit_dump:                # downloaded archive files (bl reddit-dump)
   start_month: "2018-01"

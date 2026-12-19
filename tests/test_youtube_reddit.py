@@ -1,7 +1,7 @@
 """YouTube windows, Arctic Shift API and dump import, all offline."""
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import httpx
 import polars as pl
@@ -14,12 +14,9 @@ from behaviourlens.registry import Registry
 from behaviourlens.settings import PROJECT_ROOT
 from behaviourlens.sources import reddit_common
 from behaviourlens.sources.base import new_run_id
-from behaviourlens.sources.reddit_archive import API as AS_API
-from behaviourlens.sources.reddit_archive import RedditArchiveAdapter
 from behaviourlens.sources.reddit_dump import RedditDumpImporter
 from behaviourlens.sources.youtube import API as YT_API
 from behaviourlens.sources.youtube import YouTubeAdapter, map_comment
-from behaviourlens.utils.timeline import month_of
 
 REG = Registry.load(PROJECT_ROOT / "config" / "brands.yaml")
 NOW = datetime(2026, 12, 18, tzinfo=UTC)
@@ -115,52 +112,6 @@ def test_reddit_mapping_post_and_comment():
     assert not reddit_common.usable({**c, "body": "ok", "author": "AutoModerator"})
 
 
-# ---------------------------------------------------------------- Arctic Shift API
-def _post(pid: str, title: str, ts: int, n_comments: int = 0) -> dict:
-    return {"id": pid, "title": title, "selftext": "", "created_utc": ts, "score": 1,
-            "num_comments": n_comments, "subreddit": "bangalore",
-            "permalink": f"/r/bangalore/comments/{pid}/"}
-
-
-@respx.mock
-def test_arctic_shift_filters_matches_reads_threads_and_marks_windows(settings, state, writer):
-    last = month_of(datetime.now(UTC).replace(day=1) - timedelta(days=1))
-    ts = int(datetime.fromisoformat(f"{last}-10T00:00:00+00:00").timestamp())
-    posts = respx.get(f"{AS_API}/posts/search").mock(side_effect=lambda req: httpx.Response(
-        200, json={"data": [_post("p1", "Zepto delivery was 40 mins late", ts, 3),
-                            _post("p2", "zeptonow coupon spam", ts + 5)]}
-        if req.url.params["query"] == "Zepto" else {"data": []}))
-    respx.get(f"{AS_API}/comments/tree").mock(return_value=httpx.Response(200, json={"data": [
-        {"kind": "t1", "data": {"id": "c1", "body": "same, refund took a week",
-                                "created_utc": ts + 60, "link_id": "t3_p1"}},
-        {"kind": "more", "data": {}}]}))
-    a = RedditArchiveAdapter(settings, state, writer, new_run_id())
-    a.config = {**a.config, "start_month": last, "end_month": last, "max_keywords": 1}
-    brand = REG.get("zepto").model_copy(update={"subreddits": ["bangalore"]})
-    r = a.ingest(brand, limit=100)
-    assert r.written == 2  # p1 + its comment; p2 rejected by word-boundary matching
-    df = read_all(settings.raw_dir)
-    assert set(df["native_id"]) == {"t3_p1", "t1_c1"}
-    assert df.filter(pl.col("native_id") == "t1_c1")["title"][0].startswith("Zepto delivery")
-    calls = posts.call_count
-    b = RedditArchiveAdapter(settings, state, writer, new_run_id())
-    b.config = a.config
-    b.ingest(brand, limit=100)
-    assert posts.call_count == calls  # window already done
-
-
-@respx.mock
-def test_arctic_shift_refusal_skips_subreddit(settings, state, writer):
-    respx.get(f"{AS_API}/posts/search").mock(return_value=httpx.Response(
-        400, json={"error": "query not supported for this subreddit"}))
-    a = RedditArchiveAdapter(settings, state, writer, new_run_id())
-    last = month_of(datetime.now(UTC).replace(day=1) - timedelta(days=1))
-    a.config = {**a.config, "start_month": last, "end_month": last}
-    brand = REG.get("zepto").model_copy(update={"subreddits": ["india", "bangalore"]})
-    r = a.ingest(brand, limit=100)
-    assert r.written == 0 and r.stopped_reason is None
-
-
 # -------------------------------------------------------------------- dump import
 def _write_dump(path, objs, compress=True):
     data = "\n".join(json.dumps(o) for o in objs).encode()
@@ -222,3 +173,112 @@ def test_dump_import_caps_sample(settings, state, writer, tmp_path, monkeypatch)
     assert res["zepto"].written == 10
     df = read_all(settings.raw_dir)
     assert df["sample_weight"].unique().to_list() == [5.0]
+
+
+# ------------------------------------------------------------- whole-subreddit scan
+def _scan_posts(month: str, n: int, start: int = 0) -> list[dict]:
+    base = _ts(month, 2)
+    titles = ["Zepto delivery late again", "Blinkit vs Zepto?", "weekend plans", "Ola cab rant"]
+    return [{"id": f"{month}_{i}", "title": titles[i % 4], "selftext": "",
+             "created_utc": base + i, "score": 1, "num_comments": 2 if i % 4 == 0 else 0,
+             "subreddit": "bangalore", "author": "u"} for i in range(start, start + n)]
+
+
+@respx.mock
+def test_reddit_scan_pages_matches_all_brands_and_resumes(settings, state, writer):
+    from behaviourlens.sources.reddit_scan import API as SCAN_API
+    from behaviourlens.sources.reddit_scan import RedditScanAdapter
+
+    pages = {"2024-01": [_scan_posts("2024-01", 100), _scan_posts("2024-01", 20, 100)],
+             "2024-02": [_scan_posts("2024-02", 8)]}
+
+    def posts(req):
+        month = datetime.fromtimestamp(int(req.url.params["before"]) - 1, tz=UTC).strftime("%Y-%m")
+        after = int(req.url.params["after"])
+        first = after == int(datetime.fromisoformat(f"{month}-01T00:00:00+00:00").timestamp())
+        data = pages[month][0] if first else pages[month][1]
+        return httpx.Response(200, json={"data": data})
+
+    route = respx.get(f"{SCAN_API}/posts/search").mock(side_effect=posts)
+    respx.get(f"{SCAN_API}/comments/tree").mock(return_value=httpx.Response(200, json={
+        "data": [{"kind": "t1", "data": {"id": "c", "body": "same here",
+                                         "created_utc": _ts("2024-01", 3), "link_id": "t3_x"}}]}))
+    a = RedditScanAdapter(settings, state, writer, new_run_id())
+    a.config = {**a.config, "start_month": "2024-01", "end_month": "2024-02",
+                "posts_per_month_sample": 10, "threads_per_brand_month": 2}
+    brands = [REG.get("zepto"), REG.get("blinkit"), REG.get("ola"), REG.get("paytm")]
+    res = a.scan(brands, ["r/Bangalore"])
+    assert route.call_count == 3                      # 2 pages for Jan, 1 for Feb
+    assert "subreddit" in route.calls[0].request.url.params
+    assert "query" not in route.calls[0].request.url.params   # no keyword search
+
+    agg = read_all(settings.aggregates_dir)
+    z = {r["month"]: r for r in agg.filter(pl.col("brand_id") == "zepto").iter_rows(named=True)}
+    assert z["2024-01"]["n_seen"] == 60 and z["2024-01"]["n_kept"] == 10   # 2 of every 4 posts
+    assert z["2024-01"]["stratum"] == "bangalore:posts"
+    p = {r["month"]: r for r in agg.filter(pl.col("brand_id") == "paytm").iter_rows(named=True)}
+    assert p["2024-01"]["n_seen"] == 0                # zero row, not missing
+    raw = read_all(settings.raw_dir)
+    zr = raw.filter(pl.col("brand_id") == "zepto")
+    assert zr.filter(pl.col("query").str.ends_with(":thread")).height >= 1   # thread comments
+    assert res["zepto"].written == zr.height
+
+    b = RedditScanAdapter(settings, state, writer, new_run_id())
+    b.config = a.config
+    b.scan(brands, ["bangalore"])
+    assert route.call_count == 3                      # both months already done
+
+
+@respx.mock
+def test_reddit_scan_retries_busy_errors_then_gives_up_on_subreddit(settings, state, writer,
+                                                                    monkeypatch):
+    from behaviourlens.sources import reddit_scan
+    from behaviourlens.sources.reddit_scan import API as SCAN_API
+    from behaviourlens.sources.reddit_scan import RedditScanAdapter
+
+    monkeypatch.setattr(reddit_scan.time, "sleep", lambda s: None)
+    calls = {"n": 0}
+
+    def flaky(req):
+        calls["n"] += 1
+        month = datetime.fromtimestamp(int(req.url.params["before"]) - 1, tz=UTC).strftime("%Y-%m")
+        if month == "2024-01" and calls["n"] == 1:     # busy once, then fine
+            return httpx.Response(422, json={"error": "Timeout. Maybe slow down a bit"})
+        if month == "2024-01":
+            assert req.url.params["limit"] == "100"    # retried with a smaller page
+            return httpx.Response(200, json={"data": _scan_posts("2024-01", 4)})
+        return httpx.Response(422, json={"error": "Timeout"})  # every later month keeps failing
+
+    route = respx.get(f"{SCAN_API}/posts/search").mock(side_effect=flaky)
+    respx.get(f"{SCAN_API}/comments/tree").mock(return_value=httpx.Response(200, json={"data": []}))
+    a = RedditScanAdapter(settings, state, writer, new_run_id())
+    a.config = {**a.config, "start_month": "2024-01", "end_month": "2024-12",
+                "max_consecutive_failures": 3}
+    res = a.scan([REG.get("zepto")], ["india"])
+    assert res["zepto"].months_finalised == ["india:posts:2024-01"]
+    assert "stopped at 2024-04 after 3 failed months" in res["zepto"].notes[0]
+    assert route.call_count == 2 + 3 * 4              # Jan: 1 fail + 1 ok; Feb-Apr: 4 tries each
+
+
+@respx.mock
+def test_reddit_scan_survives_network_drop(settings, state, writer, monkeypatch):
+    from behaviourlens.sources import reddit_scan
+    from behaviourlens.sources.reddit_scan import API as SCAN_API
+    from behaviourlens.sources.reddit_scan import RedditScanAdapter
+
+    monkeypatch.setattr(reddit_scan.time, "sleep", lambda s: None)
+    monkeypatch.setattr(reddit_scan.httpx, "get", lambda *a, **k: None)   # "network is back"
+    calls = {"n": 0}
+
+    def drop_then_ok(req):
+        calls["n"] += 1
+        if calls["n"] <= 5:   # request_json's own retries are exhausted first
+            raise httpx.ConnectError("getaddrinfo failed")
+        return httpx.Response(200, json={"data": _scan_posts("2024-01", 4)})
+
+    respx.get(f"{SCAN_API}/posts/search").mock(side_effect=drop_then_ok)
+    respx.get(f"{SCAN_API}/comments/tree").mock(side_effect=httpx.ConnectError("down"))
+    a = RedditScanAdapter(settings, state, writer, new_run_id())
+    a.config = {**a.config, "start_month": "2024-01", "end_month": "2024-01"}
+    res = a.scan([REG.get("zepto")], ["bangalore"])
+    assert res["zepto"].months_finalised == ["bangalore:posts:2024-01"]

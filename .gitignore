@@ -14,3 +14,4 @@ transform/target/
 transform/logs/
 orchestration/.dagster_home/
 dumps/
+logs/

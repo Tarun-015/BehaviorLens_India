@@ -209,3 +209,24 @@ def test_coverage_export(adapter_factory, settings, tmp_path):
     assert "## playstore" in text and "| zepto | quick_commerce |" in text
     assert "No data yet:" in text and "zomato" in text
     assert pl.read_csv(csv).height == 3
+
+
+def test_ctrl_c_saves_finished_months_and_resume_point(adapter_factory, settings, state,
+                                                       monkeypatch):
+    stream = make_stream({1: 100, 2: 100, 3: 100, 4: 100})
+    a, fake = adapter_factory(stream, max_pages=100)
+    real = fake.__call__
+
+    def stop_on_6th(*args, **kwargs):
+        if fake.calls == 5:
+            raise KeyboardInterrupt
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(google_play_scraper, "reviews", stop_on_6th)
+    r = a.ingest(ZEPTO)
+    m1, m2, m3 = (month_of(months_ago(n)) for n in (1, 2, 3))
+    assert r.halt and "stopped" in r.stopped_reason
+    assert sorted(x.split(":")[1] for x in r.months_finalised) == [m2, m1]  # m3 was partial
+    saved = json.loads(state.get_cursor("playstore", "zepto", "backfill_cursor:en"))
+    assert saved["month"] == m3
+    assert len(read_all(settings.raw_dir)) == 2 * 20

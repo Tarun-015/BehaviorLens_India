@@ -33,7 +33,6 @@ class Brand(BaseModel):
     keywords: list[str] = Field(min_length=1)
     exclude_terms: list[str] = []
     youtube_queries: list[str] = []
-    subreddits: list[str] = []
     notes: str | None = None
 
     @model_validator(mode="after")

@@ -36,31 +36,22 @@ def test_cursor_roundtrip(state):
     assert state.get_cursor("playstore", "zepto", "k") == "200"
 
 
-def _x_budget(state, run_id="r1", window=1.0, run=0.6):
-    return Budget(state, "paid_api", run_id,
-                  window_start=lambda: datetime.now(UTC) - timedelta(days=1),
-                  window_limit=window, run_limit=run, unit_cost=0.005, measure="usd")
+def _budget(state, limit=150):
+    return Budget(state, "youtube", "r1",
+                  window_start=lambda: datetime.now(UTC) - timedelta(hours=1), window_limit=limit)
 
 
-def test_budget_blocks_before_overspend(state):
-    b = _x_budget(state)
-    b.check(100)          # $0.50 planned: ok
-    b.record(100)         # spent $0.50
-    with pytest.raises(BudgetExceeded, match="run budget"):
-        b.check(100)      # would make run $1.00 > $0.60
-    b.check(20)           # $0.60 total: ok
-
-
-def test_budget_window_spans_runs(state):
-    _x_budget(state, run_id="r1", run=10).record(180)   # $0.90
-    with pytest.raises(BudgetExceeded, match="window budget"):
-        _x_budget(state, run_id="r2", run=10).check(40)  # +$0.20 > $1.00
-
-
-def test_youtube_units_budget(state):
-    b = Budget(state, "youtube", "r", window_start=lambda: datetime.now(UTC) - timedelta(hours=1),
-               window_limit=150, measure="units")
+def test_budget_blocks_before_quota_is_exceeded(state):
+    b = _budget(state)
     b.check(100)
     b.record(100)
     with pytest.raises(BudgetExceeded):
         b.check(100)
+    b.check(50)
+
+
+def test_budget_counts_spend_across_runs(state):
+    _budget(state).record(120)
+    with pytest.raises(BudgetExceeded):
+        Budget(state, "youtube", "r2", window_start=lambda: datetime.now(UTC) - timedelta(hours=1),
+               window_limit=150).check(40)
