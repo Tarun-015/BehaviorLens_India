@@ -15,7 +15,7 @@ import duckdb
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUT = DATA / "combined"
-COLS = ("mention_id, source, brand_id, created_at, strftime(created_at, '%Y-%m') AS month, "
+COLS = ("mention_id, source, native_id, brand_id, created_at, strftime(created_at, '%Y-%m') AS month, "
         "text, title, rating, like_count, reply_count, lang_hint, app_version, developer_reply, "
         "url, parent_id, query, sample_weight, author_hash, ingest_run_id, raw_json")
 

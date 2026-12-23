@@ -15,3 +15,6 @@ transform/logs/
 orchestration/.dagster_home/
 dumps/
 logs/
+
+labelling/*.xlsx
+labelling/*_meta.csv
